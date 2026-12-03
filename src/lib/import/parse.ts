@@ -402,18 +402,49 @@ function parseCmrUnbilled(lines: string[]): ParsedStatement | null {
   const last4 = card?.[1]?.match(/(\d{4})$/)?.[1];
   if (!last4) return null;
   const rows: ParsedRow[] = [];
-  for (const line of lines) {
+  const isText = (line: string | undefined) => {
+    if (!line) return false;
     const cells = cellsOf(line);
-    if (!DATE_FULL.test(cells[0] ?? '') || !/^(Titular|Adicional)$/.test(cells[2] ?? '')) continue;
-    const amount = parseMoney(cells[3]);
-    rows.push({
-      date: toISO(cells[0]),
-      amount: -amount,
-      description: cleanText(cells[1].replace(/^COMPRA\s+/i, '')),
-      kind: 'movement',
-      spender: cells[2] === 'Titular' ? 'titular' : 'adicional',
-    });
-  }
+    return cells.length === 1 && !isMoney(cells[0]) && !DATE_FULL.test(cells[0]) && !/^(Página|Infórmese|Detalle de|Tarjeta CMR|Listado|FECHA|--- PAGE)/.test(cells[0]);
+  };
+  const moneyOnly = (line: string | undefined) => {
+    const cells = line ? cellsOf(line) : [];
+    return cells.length === 1 && isMoney(cells[0].replace('-$', '-')) ? parseMoney(cells[0]) : null;
+  };
+
+  lines.forEach((line, index) => {
+    const cells = cellsOf(line);
+    if (!DATE_FULL.test(cells[0] ?? '')) return;
+    const ownerIndex = cells.findIndex((c, i) => i > 0 && /^(Titular|Adicional)$/.test(c));
+    if (ownerIndex < 1) return;
+    // Las descripciones largas vienen partidas: una línea antes y otra después de la fila.
+    let description = cells.slice(1, ownerIndex).join(' ');
+    if (!description) {
+      const before = [index - 1, index - 2].map(i => lines[i]).find(isText) ?? '';
+      const after = isText(lines[index + 1]) ? lines[index + 1] : '';
+      description = `${before} ${after}`.trim();
+    }
+    const numbers = cells.slice(ownerIndex + 1);
+    const amount = Math.abs(parseMoney(numbers[0] ?? '0'));
+    const pending = Number(numbers[1] ?? 0);
+    const text = cleanText(description.replace(/^COMPRA\s+/i, ''));
+    const spender = cells[ownerIndex] === 'Titular' ? 'titular' as const : 'adicional' as const;
+    const date = toISO(cells[0]);
+    // Anular una compra devuelve plata; anular un pago vuelve a cargar la deuda.
+    const credit = /^ANULACION(?!\s+PAGO)/i.test(description) || (numbers[2] ?? '').startsWith('-');
+
+    if (pending > 0) {
+      const instalment = numbers[2] ? Math.abs(parseMoney(numbers[2])) : Math.abs(moneyOnly(lines[index - 1]) ?? Math.round(amount / pending));
+      rows.push({
+        date, amount: -instalment, description: text, kind: 'installment', spender,
+        installment: { number: 0, total: pending, purchaseAmount: amount },
+      });
+    } else if (/^PAGO TARJETA/i.test(description)) {
+      rows.push({ date, amount, description: text, kind: 'card_payment', spender });
+    } else {
+      rows.push({ date, amount: credit ? amount : -amount, description: text, kind: 'movement', spender });
+    }
+  });
   return {
     format: 'Movimientos no facturados',
     institution: 'CMR Falabella',
