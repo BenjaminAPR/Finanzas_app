@@ -23,8 +23,8 @@ export type ImportContext = Pick<
 // Palabras generales de comercios. Los nombres de personas viven en la base, nunca en el código.
 const MERCHANT_CATEGORIES: [RegExp, string][] = [
   [/jumbo|lider|unimarc|sta isabel|santa isabel|tottus|acuenta|cenco|mass|oxxo|ok market|verdu|almacen|maicao|salcobrand maicao/, 'Supermercado'],
-  [/red movilidad|metro(?!gas)|mtr |uber|cabify|didi|lime|efe|copec|shell|peaje|bip/, 'Transporte'],
-  [/mc donalds|mcdonalds|arcos dorados|kfc|kentucky|sbarro|pedidosya|rappi|dunkin|krispy|starbucks|sbx|cafe|cafeteria|restaurant|restau|sushi|tanta|antica|gelateria|heladeria|golosohelad|foodtruck|carro del|dulzur|amawa/, 'Comida fuera'],
+  [/red movilidad|metro(?!gas)|mtr |uber(?! eats)|cabify|didi|lime|efe|copec|shell|peaje|bip/, 'Transporte'],
+  [/mc donalds|mcdonalds|uber eats|arcos dorados|kfc|kentucky|sbarro|pedidosya|rappi|dunkin|krispy|starbucks|sbx|cafe|cafeteria|restaurant|restau|sushi|tanta|antica|gelateria|heladeria|golosohelad|foodtruck|carro del|dulzur|amawa/, 'Comida fuera'],
   [/farmacia|salcobrand|cruz verde|ahumada|megasalud|clinica|dental|doctor/, 'Salud'],
   [/spotify|netflix|apple com|google|youtube|disney|hbo|prime video|anthropic/, 'Suscripciones'],
   [/entel|movistar|wom|claro|aguas|enel|metrogas|gasco|lipigas|vtr|mundo/, 'Casa'],

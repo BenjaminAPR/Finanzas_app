@@ -1,6 +1,7 @@
 'use client';
 
 import { supabase } from '../supabase';
+import { addMonths } from '../dates';
 import { dayOf, type CardStatement, type Household } from '../finance';
 import { resolveAccount, type ImportRow } from './classify';
 import type { ParsedStatement } from './parse';
@@ -132,16 +133,56 @@ export async function commitImport(
       .sort((a, b) => b.due_date.localeCompare(a.due_date))[0];
     if (stored?.prepay_amount === null || stored?.prepay_amount === undefined) continue;
     const unbilled = purchases.reduce((sum, r) => sum - r.amount, 0);
-    const latest = purchases.reduce((max, r) => (r.date > max ? r.date : max), '');
-    // Solo se descuentan aquí los pagos que el nuevo saldo base dejará de contar.
+    const latest = statement.rows.reduce((max, r) => (r.date > max ? r.date : max), '');
     const inWindow = (day: string) => day > stored.period_end && day <= latest;
+
+    // Pagos: si el banco ya los lista, manda esa lista; si no, los registrados en la app.
+    const listed = statement.rows.filter(r => r.kind === 'card_payment' && inWindow(r.date));
     const recorded = data.transactions
       .filter(t => t.type === 'transfer' && t.destination_account_id === accountId && inWindow(dayOf(t)))
       .reduce((sum, t) => sum + Number(t.amount), 0);
     const detected = autoPayments
       .filter(p => p.accountId === accountId && inWindow(p.date))
       .reduce((sum, p) => sum + p.amount, 0);
-    setAnchor(accountId, -(Number(stored.prepay_amount) - recorded - detected + unbilled), latest);
+    const paid = listed.length ? listed.reduce((sum, r) => sum + r.amount, 0) : recorded + detected;
+
+    // Compras en cuotas hechas después del cierre: no están en el prepago y se crean como deuda de la tarjeta.
+    let newPlans = 0;
+    for (const row of statement.rows) {
+      if (row.kind !== 'installment' || !row.installment || row.date <= stored.period_end) continue;
+      const { total, purchaseAmount } = row.installment;
+      newPlans += purchaseAmount;
+      const exists = data.debts.some(d =>
+        d.account_id === accountId && Math.abs(Number(d.total_amount) - purchaseAmount) <= 1,
+      );
+      if (exists) continue;
+      const { data: debt, error: debtError } = await supabase
+        .from('debts')
+        .insert({
+          name: pretty(row.description),
+          total_amount: purchaseAmount,
+          user_id: data.userId,
+          kind: 'installments',
+          account_id: accountId,
+        })
+        .select('id')
+        .single();
+      if (debtError || !debt) throw debtError ?? new Error('No se pudo crear la compra en cuotas');
+      const cuota = Math.abs(row.amount);
+      const firstDue = addMonths(stored.due_date, 1);
+      const { error: rowsError } = await supabase.from('installments').insert(
+        Array.from({ length: total }, (_, i) => ({
+          debt_id: debt.id,
+          installment_number: i + 1,
+          amount: i === total - 1 ? purchaseAmount - cuota * (total - 1) : cuota,
+          due_date: addMonths(firstDue, i),
+          status: 'pending',
+        })),
+      );
+      if (rowsError) throw rowsError;
+    }
+
+    setAnchor(accountId, -(Number(stored.prepay_amount) - paid + unbilled + newPlans), latest);
   }
 
   // Se fija al final para que lo recién importado no se sume dos veces.
