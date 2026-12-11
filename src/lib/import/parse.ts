@@ -146,17 +146,23 @@ function parseCmrRecentSheet(lines: string[]): ParsedStatement | null {
   for (const line of lines) {
     const cells = cellsOf(line);
     if (!DATE_DASH.test(cells[0] ?? '') || !/^(Titular|Adicional)$/i.test(cells[2] ?? '')) continue;
-    const amount = parseMoney(cells[3] ?? '0');
+    const amount = Math.abs(parseMoney(cells[3] ?? '0'));
     const pending = Number(cells[4] ?? 0);
-    const instalment = parseMoney(cells[5] ?? cells[3] ?? '0');
+    const instalment = Math.abs(parseMoney(cells[5] ?? cells[3] ?? '0'));
     const base = {
       date: toISO(cells[0]),
       description: cleanText(cells[1].replace(/^COMPRA\s+/i, '')),
       spender: /^titular$/i.test(cells[2]) ? 'titular' as const : 'adicional' as const,
     };
-    rows.push(pending > 0
-      ? { ...base, amount: -instalment, kind: 'installment', installment: { number: 0, total: pending, purchaseAmount: amount } }
-      : { ...base, amount: -amount, kind: 'movement' });
+    // El valor cuota viene negativo en pagos y anulaciones de compra; anular un pago vuelve a cargar la deuda.
+    const credit = (cells[5] ?? '').trim().startsWith('-') || /^ANULACION(?!\s+PAGO)/i.test(cells[1]);
+    if (pending > 0) {
+      rows.push({ ...base, amount: -instalment, kind: 'installment', installment: { number: 0, total: pending, purchaseAmount: amount } });
+    } else if (/^PAGO TARJETA/i.test(cells[1])) {
+      rows.push({ ...base, amount, kind: 'card_payment' });
+    } else {
+      rows.push({ ...base, amount: credit ? amount : -amount, kind: 'movement' });
+    }
   }
   if (!rows.length) return null;
   return {
