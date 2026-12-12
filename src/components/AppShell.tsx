@@ -17,6 +17,7 @@ const PRIMARY = [
 ];
 const SECONDARY = [
   { label: 'Análisis', path: '/reports', icon: 'chart' },
+  { label: 'Regalos', path: '/gifts', icon: 'gift' },
   { label: 'Importar cartolas', path: '/import', icon: 'upload' },
   { label: 'Ajustes', path: '/settings', icon: 'settings' },
 ];
@@ -70,6 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="topbar">
             <Logo size={28} />
             <div className="topbar-actions">
+              <Link href="/gifts" className="icon-btn" aria-label="Regalos"><Icon name="gift" /></Link>
               <Link href="/reports" className="icon-btn" aria-label="Análisis"><Icon name="chart" /></Link>
               <Link href="/import" className="icon-btn" aria-label="Importar cartolas"><Icon name="upload" /></Link>
               <Link href="/settings" className="icon-btn" aria-label="Ajustes"><Icon name="settings" /></Link>

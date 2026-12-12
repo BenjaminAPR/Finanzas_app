@@ -566,3 +566,13 @@ a.wcard:hover { transform: translateY(-2px); }
 }
 .btile-hint { font-size: 0.78rem; color: var(--text-muted); margin-top: -0.3rem; }
 .btile.over .btile-hint { color: var(--danger); }
+
+/* Regalos */
+.gift-add { display: flex; gap: 0.5rem; margin-bottom: 0.4rem; }
+.gift-add .input-field { flex: 1; min-width: 0; }
+.gift-open { display: flex; align-items: center; gap: 0.75rem; flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+@media (max-width: 480px) {
+  .topbar > :first-child { white-space: nowrap; }
+  .topbar-actions { gap: 0; }
+  .topbar-actions .icon-btn { width: 38px; }
+}
