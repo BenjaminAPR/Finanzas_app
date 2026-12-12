@@ -19,6 +19,7 @@ const ICONS: Record<string, ReactNode> = {
   close: <path d="M6 6l12 12M18 6 6 18" />,
   alert: <path d="M12 4 2.8 20h18.4L12 4ZM12 10v4.5M12 17.5h.01" />,
   check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+  gift: <path d="M4 12v8h16v-8M3 8h18v4H3zM12 8v12M12 8S10.5 3.5 8 3.5a2.2 2.2 0 0 0 0 4.5zM12 8s1.5-4.5 4-4.5a2.2 2.2 0 0 1 0 4.5z" />,
 };
 
 export function Icon({ name, size = 22 }: { name: keyof typeof ICONS | string; size?: number }) {
