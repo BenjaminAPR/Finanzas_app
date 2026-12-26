@@ -31,6 +31,9 @@ export function nextPeriodDates(periods: Period[], today: string) {
 const spendingIn = (t: Transaction, start: string, end: string) =>
   t.type === 'expense' && !isMarker(t) && !isAdjustment(t) && dayOf(t) >= start && dayOf(t) <= end;
 
+/** Días que se puede adelantar el pago de un sueldo. */
+const EARLY_PAY_DAYS = 5;
+
 export type BudgetLine = {
   id: string;
   budgetId: string;
@@ -81,12 +84,14 @@ export function periodView(data: Household, today: string) {
   const remainingBudgets = budgets.reduce((s, b) => s + b.remaining, 0);
 
   // Sueldos y otros ingresos mensuales que todavía no llegan dentro del período.
+  // Un sueldo que cae en fin de semana o feriado se paga antes: unos días previos al inicio también cuentan.
+  const receivedFrom = addDays(start, -EARLY_PAY_DAYS);
   const incomeEvents: { date: string; title: string; amount: number }[] = [];
   for (const item of data.recurring.filter(r => r.active && r.kind === 'income')) {
     const name = normalize(item.name);
     const expected = Number(item.amount);
     const received = data.transactions.filter(t =>
-      t.type === 'income' && dayOf(t) >= start && dayOf(t) <= end &&
+      t.type === 'income' && dayOf(t) >= receivedFrom && dayOf(t) <= end &&
       (t.recurring_id === item.id || normalize(t.description ?? '').includes(name) ||
         (name.includes('sueldo') && /sueldo|remuneracion/.test(normalize(t.description ?? '')) &&
           Math.abs(Number(t.amount) - expected) <= expected * 0.25)),
