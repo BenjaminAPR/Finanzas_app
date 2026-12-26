@@ -64,7 +64,27 @@ function Detail({ data, id }: { data: Household; id: string }) {
 
       {card && (
         <section className="card">
-          <h2 className="h3" style={{ marginBottom: '0.3rem' }}>Cuánto debes y en qué</h2>
+          <div className="card-head">
+            <h2 className="h3">Próxima cuenta</h2>
+            {card.nextClose && <span className="text-muted">Cierra el {shortDate(card.nextClose)}</span>}
+          </div>
+          <div className="bill-amount">{clp(card.nextBill)}</div>
+          <p className="text-muted">
+            {card.nextDue ? `Es lo que llevas para pagar el ${shortDate(card.nextDue)}. ` : ''}Sube con cada compra hasta el cierre.
+          </p>
+          <div className="list" style={{ marginTop: '0.4rem' }}>
+            <Line label="Compras del período" value={clp(card.unbilled)} hint="Sin cuotas" />
+            <Line label="Cuotas que entran en esta cuenta" value={clp(card.nextInstallments)} />
+          </div>
+          {card.missingClose && (
+            <div className="notice" style={{ marginTop: '0.7rem' }}><Icon name="alert" size={18} /><span>Falta el estado de cuenta que cerró el {shortDate(card.missingClose)}. Mientras tanto, este monto puede incluir compras ya facturadas.</span></div>
+          )}
+        </section>
+      )}
+
+      {card && (
+        <section className="card">
+          <h2 className="h3" style={{ marginBottom: '0.3rem' }}>Deuda completa</h2>
           <div className="list">
             <Line
               label="Facturado por pagar"
@@ -73,8 +93,8 @@ function Detail({ data, id }: { data: Household; id: string }) {
                 ? card.billedOwed > 0 ? `Vence ${shortDate(card.statement.due_date)} · mínimo ${clp(Number(card.statement.minimum_amount))}` : `Pagado (${shortDate(card.statement.due_date)})`
                 : 'Sin estado de cuenta cargado'}
             />
-            <Line label="Compras al contado sin facturar" value={clp(card.unbilled)} hint={card.since ? `Desde el cierre del ${shortDate(card.since)}; se cobran en el próximo estado` : undefined} />
-            <Line label="Cuotas que vienen" value={clp(card.installmentsAhead)} hint={card.plans.length ? `${card.plans.length} ${card.plans.length === 1 ? "compra" : "compras"} en cuotas` : undefined} />
+            <Line label="Próxima cuenta" value={clp(card.nextBill)} hint={card.nextDue ? `Vence ${shortDate(card.nextDue)}` : undefined} />
+            <Line label="Cuotas de los meses siguientes" value={clp(card.laterInstallments)} hint={card.plans.length ? `${card.plans.length} ${card.plans.length === 1 ? "compra" : "compras"} en cuotas` : undefined} />
             <Line label="Deuda total" value={clp(card.owed)} strong />
           </div>
           {card.limit && (

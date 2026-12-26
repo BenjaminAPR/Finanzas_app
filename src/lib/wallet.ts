@@ -1,4 +1,5 @@
 // Vista de billetera: cuánto tienen, cuánto deben y el detalle de cada cuenta o tarjeta.
+import { addMonths } from './dates.ts';
 import { dayOf, isMarker, type AccountWithBalance, type Household, type Transaction } from './finance.ts';
 import { debtItem, debtOverview } from './plan.ts';
 
@@ -6,14 +7,14 @@ export function walletSummary(data: Household, today: string) {
   const overview = debtOverview(data, today);
   const { wealth } = overview;
   const standaloneDebt = overview.standalone.reduce((s, i) => s + i.remaining, 0);
-  // Compras con tarjeta que se pagan de una vez, aparte de lo que se paga en cuotas.
-  const cards = wealth.items.filter(a => a.asset_kind === 'card').map(card => cardDetail(data, card, today));
-  const cardPurchases = cards.reduce((s, c) => s + c.billedOwed + c.unbilled, 0);
+  const cards = wealth.items.filter(a => a.asset_kind === 'card').map(account => ({ account, ...cardDetail(data, account, today) }));
+  const cardBills = cards.reduce((s, c) => s + c.billedOwed + c.nextBill, 0);
   return {
     have: wealth.assets,
     owe: overview.total,
-    cardPurchases,
-    installmentsOwed: Math.max(0, overview.total - cardPurchases),
+    cards,
+    /** Cuotas y créditos que no entran en las próximas cuentas de las tarjetas. */
+    installmentsOwed: Math.max(0, overview.total - cardBills),
     monthlyInstallments: overview.monthlyInstallments,
     cash: wealth.cash,
     savings: wealth.deposits,
@@ -34,7 +35,8 @@ export function accountMovements(data: Household, accountId: string, limit = 60)
 
 /**
  * Desglose de una tarjeta de crédito:
- * deuda total = facturado por pagar + compras al contado aún sin facturar + cuotas que vienen.
+ * deuda total = facturado por pagar + próxima cuenta + cuotas que vienen después.
+ * La próxima cuenta se arma con las compras al contado del período y las cuotas que vencen con ella.
  */
 export function cardDetail(data: Household, card: AccountWithBalance, today: string) {
   const owed = Math.max(0, -card.balance);
@@ -47,13 +49,25 @@ export function cardDetail(data: Household, card: AccountWithBalance, today: str
     .filter(d => d.account_id === card.id)
     .map(d => debtItem(d, data.installments, today))
     .filter(i => i.remaining > 0);
-  const cutoff = statement && !statement.paid_at ? statement.due_date : today;
-  const futureInstallments = data.installments
-    .filter(i => i.status === 'pending' && i.due_date > cutoff && plans.some(p => p.debt.id === i.debt_id))
-    .reduce((s, i) => s + Number(i.amount), 0);
+  // El estado siguiente cierra y vence un mes después del último cargado. Si falta cargar alguno, se avanza hasta el vigente.
+  let nextClose: string | null = null;
+  let nextDue = addMonths(today, 1);
+  let missingClose: string | null = null;
+  if (statement) {
+    let step = 1;
+    while (addMonths(statement.period_end, step) < today) step++;
+    nextClose = addMonths(statement.period_end, step);
+    nextDue = addMonths(statement.due_date, step);
+    if (step > 1) missingClose = addMonths(statement.period_end, step - 1);
+  }
+  const future = data.installments.filter(i =>
+    i.status === 'pending' && (!statement || i.due_date > statement.due_date) && plans.some(p => p.debt.id === i.debt_id));
+  const total = (list: typeof future) => list.reduce((s, i) => s + Number(i.amount), 0);
+  const futureInstallments = total(future);
   // El banco informa el saldo sin intereses futuros, así que las cuotas nunca pueden superar la deuda.
   const installmentsAhead = Math.min(futureInstallments, Math.max(0, owed - billedOwed));
   const unbilled = Math.max(0, owed - billedOwed - installmentsAhead);
+  const nextInstallments = Math.min(total(future.filter(i => i.due_date <= nextDue)), installmentsAhead);
 
   const limit = card.credit_limit ? Number(card.credit_limit) : null;
   const since = statement?.period_end ?? null;
@@ -66,7 +80,12 @@ export function cardDetail(data: Household, card: AccountWithBalance, today: str
     statement,
     billedOwed,
     unbilled,
-    installmentsAhead,
+    nextInstallments,
+    nextBill: unbilled + nextInstallments,
+    laterInstallments: installmentsAhead - nextInstallments,
+    nextClose,
+    nextDue: statement ? nextDue : null,
+    missingClose,
     plans,
     monthlyInstallments: plans.reduce((s, p) => s + p.monthly, 0),
     limit,
