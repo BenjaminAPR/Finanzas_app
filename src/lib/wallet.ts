@@ -6,10 +6,15 @@ export function walletSummary(data: Household, today: string) {
   const overview = debtOverview(data, today);
   const { wealth } = overview;
   const standaloneDebt = overview.standalone.reduce((s, i) => s + i.remaining, 0);
+  // Compras con tarjeta que se pagan de una vez, aparte de lo que se paga en cuotas.
+  const cards = wealth.items.filter(a => a.asset_kind === 'card').map(card => cardDetail(data, card, today));
+  const cardPurchases = cards.reduce((s, c) => s + c.billedOwed + c.unbilled, 0);
   return {
     have: wealth.assets,
     owe: overview.total,
-    net: overview.netWorth,
+    cardPurchases,
+    installmentsOwed: Math.max(0, overview.total - cardPurchases),
+    monthlyInstallments: overview.monthlyInstallments,
     cash: wealth.cash,
     savings: wealth.deposits,
     investments: wealth.investments,
