@@ -7,7 +7,7 @@ import { WalletCard } from '@/components/WalletCard';
 import { NewAccountSheet } from '@/components/AccountSheets';
 import { PaySheet } from '@/components/PaySheet';
 import { todayISO } from '@/lib/dates';
-import { clp, dueLabel, monthYear } from '@/lib/format';
+import { clp, dueLabel, monthYear, shortDate } from '@/lib/format';
 import type { AssetKind, Household } from '@/lib/finance';
 import { buildPlan, type UpcomingPayment } from '@/lib/plan';
 import { walletSummary } from '@/lib/wallet';
@@ -44,19 +44,22 @@ function Wallet({ data }: { data: Household }) {
         <section className="card" aria-label="Deudas">
           <div className="card-head"><h2 className="h3">Deudas</h2><strong className="num">{clp(wallet.owe)}</strong></div>
           <div className="list">
-            {wallet.cardPurchases > 0 && (
-              <div className="row">
+            {wallet.cards.flatMap(c => [
+              { key: 'billed', title: `${c.account.name}: cuenta facturada`, detail: c.statement ? `Vence ${shortDate(c.statement.due_date)}` : '', amount: c.billedOwed },
+              { key: 'next', title: `${c.account.name}: próxima cuenta`, detail: c.nextClose && c.nextDue ? `Cierra ${shortDate(c.nextClose)} · vence ${shortDate(c.nextDue)}` : 'Compras y cuotas del próximo mes', amount: c.nextBill },
+            ].filter(r => r.amount > 0).map(r => (
+              <Link key={`${c.account.id}-${r.key}`} href={`/accounts/${c.account.id}`} className="row">
                 <span className="row-main">
-                  <span className="row-title" style={{ display: 'block' }}>Tarjetas por pagar</span>
-                  <span className="row-sub" style={{ display: 'block' }}>Compras sin cuotas y lo ya facturado</span>
+                  <span className="row-title" style={{ display: 'block' }}>{r.title}</span>
+                  <span className="row-sub" style={{ display: 'block' }}>{r.detail}</span>
                 </span>
-                <span className="row-end">{clp(wallet.cardPurchases)}</span>
-              </div>
-            )}
+                <span className="row-end">{clp(r.amount)}</span>
+              </Link>
+            )))}
             {wallet.installmentsOwed > 0 && (
               <Link href="/debts" className="row">
                 <span className="row-main">
-                  <span className="row-title" style={{ display: 'block' }}>En cuotas</span>
+                  <span className="row-title" style={{ display: 'block' }}>Cuotas que vienen después</span>
                   <span className="row-sub" style={{ display: 'block' }}>Unos {clp(wallet.monthlyInstallments)} al mes</span>
                 </span>
                 <span className="row-end">{clp(wallet.installmentsOwed)}</span>
