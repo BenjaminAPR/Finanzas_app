@@ -32,13 +32,39 @@ function Wallet({ data }: { data: Household }) {
   return (
     <div className="page">
       <section className="card hero wallet-hero" aria-label="Resumen de la billetera">
-        <div className="hero-label">Patrimonio neto</div>
-        <div className="hero-value">{clp(wallet.net)}</div>
+        <div className="hero-label">Patrimonio total</div>
+        <div className="hero-value">{clp(wallet.have)}</div>
         <div className="wallet-split">
-          <div><span>Tienen</span><strong>{clp(wallet.have)}</strong></div>
-          <div><span>Deben</span><strong>{clp(wallet.owe)}</strong></div>
+          <div><span>En cuentas</span><strong>{clp(wallet.cash)}</strong></div>
+          <div><span>Ahorro e inversiones</span><strong>{clp(wallet.savings + wallet.investments)}</strong></div>
         </div>
       </section>
+
+      {wallet.owe > 0 && (
+        <section className="card" aria-label="Deudas">
+          <div className="card-head"><h2 className="h3">Deudas</h2><strong className="num">{clp(wallet.owe)}</strong></div>
+          <div className="list">
+            {wallet.cardPurchases > 0 && (
+              <div className="row">
+                <span className="row-main">
+                  <span className="row-title" style={{ display: 'block' }}>Tarjetas por pagar</span>
+                  <span className="row-sub" style={{ display: 'block' }}>Compras sin cuotas y lo ya facturado</span>
+                </span>
+                <span className="row-end">{clp(wallet.cardPurchases)}</span>
+              </div>
+            )}
+            {wallet.installmentsOwed > 0 && (
+              <Link href="/debts" className="row">
+                <span className="row-main">
+                  <span className="row-title" style={{ display: 'block' }}>En cuotas</span>
+                  <span className="row-sub" style={{ display: 'block' }}>Unos {clp(wallet.monthlyInstallments)} al mes</span>
+                </span>
+                <span className="row-end">{clp(wallet.installmentsOwed)}</span>
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
 
       {urgent.map(u => (
         <button key={u.key} className={`notice ${u.overdue ? 'danger' : ''}`} style={{ border: 0, textAlign: 'left', width: '100%' }} onClick={() => setPaying(u)}>
